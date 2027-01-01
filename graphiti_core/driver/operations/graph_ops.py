@@ -32,6 +32,7 @@ from graphiti_core.models.edges.edge_db_queries import (
 )
 from graphiti_core.models.nodes.node_db_queries import (
     COMMUNITY_NODE_RETURN,
+    COMMUNITY_NODE_RETURN_NEPTUNE,
     EPISODIC_NODE_RETURN,
     EPISODIC_NODE_RETURN_NEPTUNE,
     get_entity_node_return_query,
@@ -219,13 +220,27 @@ class GraphMaintenanceOperations:
     ) -> list[CommunityNode]:
         node_uuids = [node.uuid for node in nodes]
 
+        if driver.provider == GraphProvider.NEPTUNE:
+            query = (
+                """
+                MATCH (n:Community)-[:HAS_MEMBER]->(m:Entity)
+                WHERE m.uuid IN $uuids
+                RETURN DISTINCT
+                """
+                + COMMUNITY_NODE_RETURN_NEPTUNE
+            )
+        else:
+            query = (
+                """
+                MATCH (c:Community)-[:HAS_MEMBER]->(m:Entity)
+                WHERE m.uuid IN $uuids
+                RETURN DISTINCT
+                """
+                + COMMUNITY_NODE_RETURN
+            )
+
         records, _, _ = await driver.execute_query(
-            """
-            MATCH (c:Community)-[:HAS_MEMBER]->(m:Entity)
-            WHERE m.uuid IN $uuids
-            RETURN DISTINCT
-            """
-            + COMMUNITY_NODE_RETURN,
+            query,
             uuids=node_uuids,
             routing_='r',
         )
